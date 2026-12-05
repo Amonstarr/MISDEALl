@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using ThePerfectLoser.Cards;
 using ThePerfectLoser.Core;
@@ -26,9 +27,12 @@ namespace ThePerfectLoser.UI
         [SerializeField] private Text seatStatusText;
 
         private readonly List<CardVisual> handVisuals = new List<CardVisual>(9);
+        private readonly List<Coroutine> activeDealCoroutines = new List<Coroutine>(9);
+        private Vector2 dealStartLocalPos;
 
         public SeatId SeatId => seatId;
         public PowerBadgeUI PowerBadge => powerBadge;
+        public int HandVisualCount => handVisuals.Count;
 
         public void SetReferences(
             SeatId id,
@@ -56,15 +60,42 @@ namespace ThePerfectLoser.UI
             bool isInteractivePlayer,
             Action<CardInstance> onCardClicked)
         {
-            ClearHandVisuals();
             if (handCards == null || cardPrefab == null || handContainer == null)
             {
+                ClearHandVisuals();
                 return;
             }
 
             int count = handCards.Count;
             bool isHumanSeat = seatId == SeatId.Player;
             float baseCardScale = isHumanSeat ? 0.94f : 0.78f;
+
+            // Reuse existing visuals when the hand hasn't changed (e.g. right after deal animation finishes).
+            if (MatchesExistingHand(handCards))
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    CardVisual visual = handVisuals[i];
+                    if (visual == null) continue;
+
+                    ComputeFannedPose(i, count, out Vector2 anchoredPos, out float rotZ);
+                    var hover = visual.GetComponent<CardHoverHandler>();
+                    if (hover != null)
+                    {
+                        hover.SetDealAnimating(false);
+                        hover.ConfigureInteraction(
+                            allowHover: isHumanSeat && isInteractivePlayer,
+                            allowClick: isHumanSeat && isInteractivePlayer,
+                            anchoredPos: anchoredPos,
+                            rotationZ: rotZ,
+                            baseScale: Vector3.one * baseCardScale,
+                            clickAction: onCardClicked);
+                    }
+                }
+                return;
+            }
+
+            ClearHandVisuals();
 
             for (int i = 0; i < count; i++)
             {
@@ -102,6 +133,148 @@ namespace ThePerfectLoser.UI
 
                 handVisuals.Add(visual);
             }
+        }
+
+        /// <summary>
+        /// Spawns all hand cards at the center deck origin (hidden) ready to be dealt one by one.
+        /// </summary>
+        public void PrepareHandForDeal(
+            IReadOnlyList<CardInstance> handCards,
+            CardVisual cardPrefab,
+            Vector3 deckOriginWorldPos)
+        {
+            ClearHandVisuals();
+            if (handCards == null || cardPrefab == null || handContainer == null)
+            {
+                return;
+            }
+
+            Vector3 localOrigin = handContainer.InverseTransformPoint(deckOriginWorldPos);
+            dealStartLocalPos = new Vector2(localOrigin.x, localOrigin.y);
+
+            bool isHumanSeat = seatId == SeatId.Player;
+            float baseCardScale = isHumanSeat ? 0.94f : 0.78f;
+
+            for (int i = 0; i < handCards.Count; i++)
+            {
+                CardInstance card = handCards[i];
+                CardVisual visual = Instantiate(cardPrefab, handContainer);
+                visual.name = $"HandCard_{seatId}_{card.Data.CardId}";
+                visual.Bind(card, isHumanSeat, cardBackTint);
+
+                ComputeFannedPose(i, handCards.Count, out Vector2 targetPos, out float targetRotZ);
+
+                var hover = visual.GetComponent<CardHoverHandler>();
+                if (hover != null)
+                {
+                    hover.SetDealAnimating(true);
+                    hover.ConfigureInteraction(
+                        allowHover: false,
+                        allowClick: false,
+                        anchoredPos: targetPos,
+                        rotationZ: targetRotZ,
+                        baseScale: Vector3.one * baseCardScale,
+                        clickAction: null);
+                }
+
+                RectTransform rt = visual.transform as RectTransform;
+                if (rt != null)
+                {
+                    rt.anchoredPosition = dealStartLocalPos;
+                    rt.localRotation = Quaternion.identity;
+                    rt.localScale = Vector3.one * 0.35f;
+                }
+
+                visual.gameObject.SetActive(false);
+                handVisuals.Add(visual);
+            }
+        }
+
+        /// <summary>
+        /// Launches the flight animation for a single card from the center deck to its fanned hand slot.
+        /// </summary>
+        public void PlayDealCard(int index, float flightDuration)
+        {
+            if (index < 0 || index >= handVisuals.Count || handVisuals[index] == null)
+            {
+                return;
+            }
+
+            Coroutine routine = StartCoroutine(AnimateDealCardRoutine(index, flightDuration));
+            activeDealCoroutines.Add(routine);
+        }
+
+        private IEnumerator AnimateDealCardRoutine(int index, float flightDuration)
+        {
+            CardVisual visual = handVisuals[index];
+            if (visual == null)
+            {
+                yield break;
+            }
+
+            visual.gameObject.SetActive(true);
+
+            bool isHumanSeat = seatId == SeatId.Player;
+            float baseCardScale = isHumanSeat ? 0.94f : 0.78f;
+            Vector3 targetScale = Vector3.one * baseCardScale;
+            Vector3 startScale = Vector3.one * 0.35f;
+
+            ComputeFannedPose(index, handVisuals.Count, out Vector2 targetPos, out float targetRotZ);
+            Quaternion startRot = Quaternion.identity;
+            Quaternion targetRot = Quaternion.Euler(0f, 0f, targetRotZ);
+
+            RectTransform rt = visual.transform as RectTransform;
+            float duration = Mathf.Max(0.05f, flightDuration);
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                if (visual == null || rt == null)
+                {
+                    yield break;
+                }
+
+                elapsed += Time.unscaledDeltaTime;
+                float rawT = Mathf.Clamp01(elapsed / duration);
+                float easeOut = 1f - Mathf.Pow(1f - rawT, 3f);
+
+                rt.anchoredPosition = Vector2.LerpUnclamped(dealStartLocalPos, targetPos, easeOut);
+                rt.localRotation = Quaternion.SlerpUnclamped(startRot, targetRot, easeOut);
+                rt.localScale = Vector3.LerpUnclamped(startScale, targetScale, easeOut);
+                yield return null;
+            }
+
+            if (rt != null)
+            {
+                rt.anchoredPosition = targetPos;
+                rt.localRotation = targetRot;
+                rt.localScale = targetScale;
+            }
+
+            var hover = visual.GetComponent<CardHoverHandler>();
+            if (hover != null)
+            {
+                hover.SetDealAnimating(false);
+                hover.SnapToRestingPose(targetPos, targetRotZ, targetScale);
+            }
+        }
+
+        private bool MatchesExistingHand(IReadOnlyList<CardInstance> handCards)
+        {
+            if (handCards == null || handVisuals.Count != handCards.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < handCards.Count; i++)
+            {
+                if (handVisuals[i] == null || handVisuals[i].BoundCard != handCards[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public void RefreshTray(
@@ -177,6 +350,15 @@ namespace ThePerfectLoser.UI
 
         private void ClearHandVisuals()
         {
+            for (int i = 0; i < activeDealCoroutines.Count; i++)
+            {
+                if (activeDealCoroutines[i] != null)
+                {
+                    StopCoroutine(activeDealCoroutines[i]);
+                }
+            }
+            activeDealCoroutines.Clear();
+
             for (int i = 0; i < handVisuals.Count; i++)
             {
                 if (handVisuals[i] != null)

@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
+using ThePerfectLoser.Audio;
 using ThePerfectLoser.Cards;
 using ThePerfectLoser.Core;
 using UnityEngine;
@@ -44,8 +46,13 @@ namespace ThePerfectLoser.UI
         [Header("Ending Screen")]
         [SerializeField] private EndingScreenUI endingScreenUI;
 
+        [Header("Deal Animation")]
+        [SerializeField] private float dealCardStaggerSeconds = 0.03f;
+        [SerializeField] private float dealCardFlightSeconds = 0.24f;
+
         private readonly Dictionary<SeatId, TableSeatUI> seatLookup = new Dictionary<SeatId, TableSeatUI>(4);
         private readonly Dictionary<SeatId, List<CardInstance>> lastCommittedRoundCards = new Dictionary<SeatId, List<CardInstance>>(4);
+        private Coroutine dealAnimationRoutine;
 
         public void SetReferences(
             GameManager gm,
@@ -238,6 +245,11 @@ namespace ThePerfectLoser.UI
 
         private void HandleMatchInitialized(IReadOnlyDictionary<SeatId, ParticipantState> participants)
         {
+            if (dealAnimationRoutine != null)
+            {
+                StopCoroutine(dealAnimationRoutine);
+                dealAnimationRoutine = null;
+            }
             endingScreenUI?.Hide();
             lastCommittedRoundCards.Clear();
             SetBanner(false, "");
@@ -255,12 +267,67 @@ namespace ThePerfectLoser.UI
                 stageText.text = $"STAGE {currentStage}/{totalStages}";
             }
 
-            SetBanner(true, $"STAGE {currentStage} — NEW HANDS DEALT");
+            SetBanner(true, $"STAGE {currentStage} — DEALING CARDS");
             if (battleLogText != null)
             {
-                battleLogText.text = "All 4 seats dealt 9 cards. Choose wisely.";
+                battleLogText.text = "Dealing 36-card deck (9 randomized cards each)...";
             }
             RefreshAllSeatStatuses();
+
+            if (dealAnimationRoutine != null)
+            {
+                StopCoroutine(dealAnimationRoutine);
+            }
+            dealAnimationRoutine = StartCoroutine(PlayStageDealAnimationRoutine());
+        }
+
+        private IEnumerator PlayStageDealAnimationRoutine()
+        {
+            if (gameManager == null || gameManager.Participants == null)
+            {
+                dealAnimationRoutine = null;
+                yield break;
+            }
+
+            Vector3 deckOriginWorldPos = (transform as RectTransform) != null
+                ? (transform as RectTransform).position
+                : Vector3.zero;
+
+            SeatId[] dealOrder = { SeatId.Player, SeatId.AI_Left, SeatId.AI_Top, SeatId.AI_Right };
+            for (int s = 0; s < dealOrder.Length; s++)
+            {
+                SeatId seat = dealOrder[s];
+                if (seatLookup.TryGetValue(seat, out TableSeatUI seatUI) &&
+                    gameManager.Participants.TryGetValue(seat, out ParticipantState state))
+                {
+                    seatUI.ClearTray();
+                    seatUI.PrepareHandForDeal(state.Hand, cardPrefab, deckOriginWorldPos);
+                }
+            }
+
+            for (int cardIdx = 0; cardIdx < CardManager.CardsPerStageHand; cardIdx++)
+            {
+                for (int s = 0; s < dealOrder.Length; s++)
+                {
+                    SeatId seat = dealOrder[s];
+                    if (seatLookup.TryGetValue(seat, out TableSeatUI seatUI) && cardIdx < seatUI.HandVisualCount)
+                    {
+                        seatUI.PlayDealCard(cardIdx, dealCardFlightSeconds);
+                        AudioManager.Instance?.PlayCardHover();
+                        if (dealCardStaggerSeconds > 0f)
+                        {
+                            yield return new WaitForSeconds(dealCardStaggerSeconds);
+                        }
+                    }
+                }
+            }
+
+            if (dealCardFlightSeconds > 0f)
+            {
+                yield return new WaitForSeconds(dealCardFlightSeconds);
+            }
+
+            dealAnimationRoutine = null;
         }
 
         private void HandleRoundStarted(int currentRound, int roundsPerStage)
@@ -303,6 +370,10 @@ namespace ThePerfectLoser.UI
 
         private void HandleHandUpdated(SeatId seat)
         {
+            if (gameManager.StageManager != null && gameManager.StageManager.IsDealing)
+            {
+                return;
+            }
             if (!seatLookup.TryGetValue(seat, out TableSeatUI seatUI))
             {
                 return;

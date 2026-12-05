@@ -40,6 +40,7 @@ namespace ThePerfectLoser.EditorTools
                 VerifyFallenAndAvengerCarryOverAndStageReset(byId);
                 VerifyGamblerBounds(byId);
                 VerifyFameStreaksAndAllThreeEndings();
+                VerifyDeckCompositionAndRandomDeal(deck);
                 VerifyFullAiSimulationMatches(deck);
             }
             finally
@@ -357,6 +358,62 @@ namespace ThePerfectLoser.EditorTools
 
                     Assert(ending != EndingType.None, "Every simulated match must reach one of the 3 endings");
                 }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        private static void VerifyDeckCompositionAndRandomDeal(List<CardData> definitions)
+        {
+            var go = new GameObject("DeckVerificationTemp");
+            try
+            {
+                var cm = go.AddComponent<CardManager>();
+                cm.SetCardDefinitions(definitions);
+
+                var p1 = CreateParticipants();
+                cm.DealStageHands(p1, new System.Random(100));
+
+                var counts = new Dictionary<string, int>();
+                int totalDealt = 0;
+                foreach (var kvp in p1)
+                {
+                    Assert(kvp.Value.Hand.Count == CardManager.CardsPerStageHand,
+                        $"Seat {kvp.Key} must receive 9 cards");
+                    foreach (var card in kvp.Value.Hand)
+                    {
+                        totalDealt++;
+                        string id = card.Data.CardId;
+                        counts[id] = counts.TryGetValue(id, out int c) ? c + 1 : 1;
+                    }
+                }
+
+                Assert(totalDealt == 36, "Total dealt cards across 4 seats must be 36");
+                Assert(counts["knight"] == 7, "Knight count must be 7");
+                Assert(counts["berserker"] == 5, "Berserker count must be 5");
+                Assert(counts["guard"] == 6, "Guard count must be 6");
+                Assert(counts["saboteur"] == 6, "Saboteur count must be 6");
+                Assert(counts["fallen"] == 3, "Fallen count must be 3");
+                Assert(counts["avenger"] == 2, "Avenger count must be 2");
+                Assert(counts["joker"] == 2, "Trickster/Joker count must be 2");
+                Assert(counts["gambler"] == 3, "Gambler count must be 3");
+                Assert(counts["reversal"] == 2, "Reversal count must be 2");
+
+                var p2 = CreateParticipants();
+                cm.DealStageHands(p2, new System.Random(202));
+
+                bool anyDifference = false;
+                for (int i = 0; i < CardManager.CardsPerStageHand; i++)
+                {
+                    if (p1[SeatId.Player].Hand[i].Data.CardId != p2[SeatId.Player].Hand[i].Data.CardId)
+                    {
+                        anyDifference = true;
+                        break;
+                    }
+                }
+                Assert(anyDifference, "Player hand must be randomized across deals");
             }
             finally
             {

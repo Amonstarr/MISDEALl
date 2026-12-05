@@ -28,6 +28,7 @@ namespace ThePerfectLoser.Cards
         private bool hoverEnabled;
         private bool clickEnabled;
         private bool isHovered;
+        private bool isDealAnimating;
 
         private Vector2 restAnchoredPos;
         private float restRotationZ;
@@ -122,6 +123,15 @@ namespace ThePerfectLoser.Cards
             }
         }
 
+        public void SetDealAnimating(bool animating)
+        {
+            isDealAnimating = animating;
+            if (animating && isHovered)
+            {
+                ForceExitHoverImmediate();
+            }
+        }
+
         public void SnapToRestingPose(Vector2 anchoredPos, float rotationZ, Vector3 baseScale)
         {
             restAnchoredPos = anchoredPos;
@@ -132,7 +142,7 @@ namespace ThePerfectLoser.Cards
 
         private void Update()
         {
-            if (visualRoot == null)
+            if (visualRoot == null || isDealAnimating)
             {
                 return;
             }

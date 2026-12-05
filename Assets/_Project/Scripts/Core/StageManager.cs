@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using ThePerfectLoser.Cards;
 using UnityEngine;
@@ -6,18 +7,24 @@ using UnityEngine;
 namespace ThePerfectLoser.Core
 {
     /// <summary>
-    /// Manages the 5 Stages of a match, deals 9 cards per stage, and evaluates Stage Win/Draw/Loss.
+    /// Manages the 5 Stages of a match, deals 9 randomized cards per stage, and evaluates Stage Win/Draw/Loss.
     /// </summary>
     public class StageManager : MonoBehaviour
     {
         public const int TotalStages = 5;
 
+        [Header("Dealing Timing")]
+        [SerializeField] private float dealAnimationSeconds = 1.45f;
+
         public int CurrentStage { get; private set; }
+        public bool IsDealing { get; private set; }
+        public float DealAnimationSeconds => dealAnimationSeconds;
 
         private CardManager cardManager;
         private RoundManager roundManager;
         private IReadOnlyDictionary<SeatId, ParticipantState> participants;
         private Action<StageOutcome, int> onStageEvaluated;
+        private Coroutine dealRoutine;
 
         public event Action<int, int> OnStageStarted;
         public event Action<int, StageOutcome> OnStageCompleted;
@@ -32,8 +39,19 @@ namespace ThePerfectLoser.Core
             participants = participantMap;
         }
 
+        public void StopActiveRoutine()
+        {
+            if (dealRoutine != null)
+            {
+                StopCoroutine(dealRoutine);
+                dealRoutine = null;
+            }
+            IsDealing = false;
+        }
+
         public void BeginMatchStages(Action<StageOutcome, int> stageEvaluatedCallback)
         {
+            StopActiveRoutine();
             onStageEvaluated = stageEvaluatedCallback;
             CurrentStage = 0;
             StartNextStage();
@@ -41,9 +59,23 @@ namespace ThePerfectLoser.Core
 
         public void StartNextStage()
         {
+            StopActiveRoutine();
             CurrentStage++;
+            IsDealing = true;
             cardManager.DealStageHands(participants);
             OnStageStarted?.Invoke(CurrentStage, TotalStages);
+            dealRoutine = StartCoroutine(BeginRoundsAfterDealRoutine());
+        }
+
+        private IEnumerator BeginRoundsAfterDealRoutine()
+        {
+            if (dealAnimationSeconds > 0f)
+            {
+                yield return new WaitForSeconds(dealAnimationSeconds);
+            }
+
+            IsDealing = false;
+            dealRoutine = null;
             roundManager.BeginStageRounds(HandleStageRoundsCompleted);
         }
 

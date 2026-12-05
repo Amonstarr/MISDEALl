@@ -148,6 +148,7 @@ namespace ThePerfectLoser.Core
                 StopCoroutine(stageTransitionRoutine);
                 stageTransitionRoutine = null;
             }
+            stageManager.StopActiveRoutine();
             battleManager.StopActiveRoutine();
 
             ActiveEnding = EndingType.None;

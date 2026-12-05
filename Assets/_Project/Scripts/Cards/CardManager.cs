@@ -6,17 +6,47 @@ using UnityEngine;
 namespace ThePerfectLoser.Cards
 {
     /// <summary>
-    /// Owns the 9 card definitions and handles per-stage dealing, staging, and discarding.
+    /// Owns the card definitions and handles building/shuffling the 36-card stage deck,
+    /// dealing randomized hands to all 4 seats, staging, and discarding.
     /// </summary>
     public class CardManager : MonoBehaviour
     {
+        [Serializable]
+        public struct DeckCardCount
+        {
+            public string cardId;
+            public int count;
+
+            public DeckCardCount(string id, int amount)
+            {
+                cardId = id;
+                count = amount;
+            }
+        }
+
         public const int CardsPerStageHand = 9;
         public const int CardsPerRoundPlay = 3;
+        public const int TotalStageDeckSize = 36;
 
-        [Header("Data-Driven Deck (9 Cards)")]
+        [Header("Data-Driven Deck (9 Card Types)")]
         [SerializeField] private List<CardData> cardDefinitions = new List<CardData>();
 
+        [Header("Stage Deck Composition (36 Cards Total)")]
+        [SerializeField] private List<DeckCardCount> deckComposition = new List<DeckCardCount>
+        {
+            new DeckCardCount("knight", 7),
+            new DeckCardCount("berserker", 5),
+            new DeckCardCount("guard", 6),
+            new DeckCardCount("saboteur", 6),
+            new DeckCardCount("fallen", 3),
+            new DeckCardCount("avenger", 2),
+            new DeckCardCount("joker", 2), // Trickster
+            new DeckCardCount("gambler", 3),
+            new DeckCardCount("reversal", 2)
+        };
+
         public IReadOnlyList<CardData> CardDefinitions => cardDefinitions;
+        public IReadOnlyList<DeckCardCount> DeckComposition => deckComposition;
 
         public event Action<SeatId> OnHandUpdated;
         public event Action<SeatId> OnStagedCardsChanged;
@@ -38,12 +68,110 @@ namespace ThePerfectLoser.Cards
             {
                 cardDefinitions = CardData.CreateRuntimeDefaultDeck();
             }
+
+            if (deckComposition == null || deckComposition.Count == 0)
+            {
+                deckComposition = CreateDefaultDeckComposition();
+            }
+        }
+
+        private static List<DeckCardCount> CreateDefaultDeckComposition()
+        {
+            return new List<DeckCardCount>
+            {
+                new DeckCardCount("knight", 7),
+                new DeckCardCount("berserker", 5),
+                new DeckCardCount("guard", 6),
+                new DeckCardCount("saboteur", 6),
+                new DeckCardCount("fallen", 3),
+                new DeckCardCount("avenger", 2),
+                new DeckCardCount("joker", 2), // Trickster
+                new DeckCardCount("gambler", 3),
+                new DeckCardCount("reversal", 2)
+            };
+        }
+
+        private CardData FindCardDefinition(string cardId)
+        {
+            if (string.IsNullOrWhiteSpace(cardId) || cardDefinitions == null)
+            {
+                return null;
+            }
+
+            string normalized = cardId.Trim().ToLowerInvariant();
+            for (int i = 0; i < cardDefinitions.Count; i++)
+            {
+                CardData data = cardDefinitions[i];
+                if (data == null || string.IsNullOrWhiteSpace(data.CardId))
+                {
+                    continue;
+                }
+
+                string defId = data.CardId.Trim().ToLowerInvariant();
+                if (defId == normalized)
+                {
+                    return data;
+                }
+            }
+
+            // Allow "trickster" alias to resolve to the Joker effect card if needed.
+            if (normalized == "trickster" || normalized == "joker")
+            {
+                for (int i = 0; i < cardDefinitions.Count; i++)
+                {
+                    CardData data = cardDefinitions[i];
+                    if (data != null && data.EffectType == CardEffectType.Joker)
+                    {
+                        return data;
+                    }
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
-        /// Deals 1 copy of each of the 9 card types to all 4 seats at the start of a stage.
+        /// Builds and shuffles the 36-card stage deck using the configured composition.
+        /// </summary>
+        public List<CardData> BuildShuffledStageDeck(System.Random rng = null)
+        {
+            EnsureCardDefinitions();
+
+            var deck = new List<CardData>(TotalStageDeckSize);
+            for (int i = 0; i < deckComposition.Count; i++)
+            {
+                DeckCardCount entry = deckComposition[i];
+                CardData card = FindCardDefinition(entry.cardId);
+                if (card == null || entry.count <= 0)
+                {
+                    continue;
+                }
+
+                for (int c = 0; c < entry.count; c++)
+                {
+                    deck.Add(card);
+                }
+            }
+
+            // Fisher-Yates shuffle so every player receives a randomized hand.
+            for (int i = deck.Count - 1; i > 0; i--)
+            {
+                int j = rng != null ? rng.Next(0, i + 1) : UnityEngine.Random.Range(0, i + 1);
+                (deck[i], deck[j]) = (deck[j], deck[i]);
+            }
+
+            return deck;
+        }
+
+        /// <summary>
+        /// Deals 9 randomized cards from the 36-card deck to each of the 4 seats at the start of a stage.
         /// </summary>
         public void DealStageHands(IReadOnlyDictionary<SeatId, ParticipantState> participants)
+        {
+            DealStageHands(participants, null);
+        }
+
+        public void DealStageHands(IReadOnlyDictionary<SeatId, ParticipantState> participants, System.Random rng)
         {
             EnsureCardDefinitions();
             if (participants == null)
@@ -51,22 +179,56 @@ namespace ThePerfectLoser.Cards
                 return;
             }
 
+            var orderedSeats = new List<ParticipantState>(participants.Count);
+            SeatId[] dealOrder = { SeatId.Player, SeatId.AI_Left, SeatId.AI_Top, SeatId.AI_Right };
+            for (int i = 0; i < dealOrder.Length; i++)
+            {
+                if (participants.TryGetValue(dealOrder[i], out ParticipantState state) && state != null)
+                {
+                    state.ResetForStage();
+                    orderedSeats.Add(state);
+                }
+            }
+
             foreach (var kvp in participants)
             {
-                ParticipantState participant = kvp.Value;
-                participant.ResetForStage();
-
-                for (int i = 0; i < cardDefinitions.Count; i++)
+                if (kvp.Value != null && !orderedSeats.Contains(kvp.Value))
                 {
-                    CardData data = cardDefinitions[i];
+                    kvp.Value.ResetForStage();
+                    orderedSeats.Add(kvp.Value);
+                }
+            }
+
+            if (orderedSeats.Count == 0)
+            {
+                return;
+            }
+
+            List<CardData> shuffledDeck = BuildShuffledStageDeck(rng);
+            int deckIndex = 0;
+
+            for (int cardSlot = 0; cardSlot < CardsPerStageHand; cardSlot++)
+            {
+                for (int s = 0; s < orderedSeats.Count; s++)
+                {
+                    if (deckIndex >= shuffledDeck.Count)
+                    {
+                        break;
+                    }
+
+                    CardData data = shuffledDeck[deckIndex++];
                     if (data != null)
                     {
-                        participant.Hand.Add(new CardInstance(data, participant.SeatId));
+                        orderedSeats[s].Hand.Add(new CardInstance(data, orderedSeats[s].SeatId));
                     }
                 }
+            }
 
-                OnHandUpdated?.Invoke(participant.SeatId);
-                OnStagedCardsChanged?.Invoke(participant.SeatId);
+            for (int s = 0; s < orderedSeats.Count; s++)
+            {
+                SeatId seat = orderedSeats[s].SeatId;
+                OnHandUpdated?.Invoke(seat);
+                OnStagedCardsChanged?.Invoke(seat);
             }
         }
 
