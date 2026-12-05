@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92495c8ae0695a64bb8b55c24c6130d7, type: 3}
+  m_Name: CardData_reversal
+  m_EditorClassIdentifier: Assembly-CSharp::ThePerfectLoser.Cards.CardData
+  cardId: reversal
+  cardName: Reversal
+  basePower: 3
+  effectType: 8
+  description: If owner loses by Power, flips loss into a Round Win (Power unchanged).
+  artwork: {fileID: 21300000, guid: 36a425d9e6ac8ae409201ba228ac0390, type: 3}
+  cardColor: {r: 0.58, g: 0.14, b: 0.24, a: 1}

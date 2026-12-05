@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d26e12221e22b549b4099a4275c0f84, type: 3}
+  m_Name: DefaultAudioLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::ThePerfectLoser.Audio.AudioLibrary
+  MainMenuBGM: {fileID: 0}
+  BattleBGM: {fileID: 0}
+  CardHoverSFX: {fileID: 0}
+  CardSelectSFX: {fileID: 0}
+  CardRevealSFX: {fileID: 0}
+  CardEffectSFX: {fileID: 0}
+  RoundWinSFX: {fileID: 0}
+  RoundLoseSFX: {fileID: 0}
+  GameOverSFX: {fileID: 0}
+  VictorySFX: {fileID: 0}
+  bgmVolume: 0.45
+  sfxVolume: 0.85

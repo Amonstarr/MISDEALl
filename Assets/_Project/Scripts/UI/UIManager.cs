@@ -1,0 +1,563 @@
+using System.Collections.Generic;
+using ThePerfectLoser.Cards;
+using ThePerfectLoser.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace ThePerfectLoser.UI
+{
+    /// <summary>
+    /// Subscribes to core gameplay managers via C# events and updates the 4-seat tabletop,
+    /// corner HUDs, center battle log toast, confirm button, and ending overlay.
+    /// </summary>
+    public class UIManager : MonoBehaviour
+    {
+        [Header("Core References")]
+        [SerializeField] private GameManager gameManager;
+        [SerializeField] private CardVisual cardPrefab;
+
+        [Header("4 Table Seats")]
+        [SerializeField] private TableSeatUI playerSeatUI;
+        [SerializeField] private TableSeatUI aiLeftSeatUI;
+        [SerializeField] private TableSeatUI aiTopSeatUI;
+        [SerializeField] private TableSeatUI aiRightSeatUI;
+
+        [Header("Top-Left HUD")]
+        [SerializeField] private Text stageText;
+        [SerializeField] private Text roundText;
+        [SerializeField] private Text playerRoundWinsText;
+
+        [Header("Top-Right HUD")]
+        [SerializeField] private FameUI fameUI;
+
+        [Header("Center Overlay & Battle Log")]
+        [SerializeField] private GameObject resultBannerRoot;
+        [SerializeField] private Text resultBannerText;
+        [SerializeField] private Text battleLogText;
+
+        [Header("Bottom-Right Action")]
+        [SerializeField] private Button confirmPlayButton;
+        [SerializeField] private Text confirmButtonLabel;
+
+        [Header("Ending Screen")]
+        [SerializeField] private EndingScreenUI endingScreenUI;
+
+        private readonly Dictionary<SeatId, TableSeatUI> seatLookup = new Dictionary<SeatId, TableSeatUI>(4);
+        private readonly Dictionary<SeatId, List<CardInstance>> lastCommittedRoundCards = new Dictionary<SeatId, List<CardInstance>>(4);
+
+        public void SetReferences(
+            GameManager gm,
+            CardVisual prefab,
+            TableSeatUI playerSeat,
+            TableSeatUI leftSeat,
+            TableSeatUI topSeat,
+            TableSeatUI rightSeat,
+            Text stageTxt,
+            Text roundTxt,
+            Text winsTxt,
+            FameUI fame,
+            GameObject bannerRoot,
+            Text bannerTxt,
+            Text logTxt,
+            Button confirmBtn,
+            Text confirmLbl,
+            EndingScreenUI endingUI)
+        {
+            gameManager = gm;
+            cardPrefab = prefab;
+            playerSeatUI = playerSeat;
+            aiLeftSeatUI = leftSeat;
+            aiTopSeatUI = topSeat;
+            aiRightSeatUI = rightSeat;
+            stageText = stageTxt;
+            roundText = roundTxt;
+            playerRoundWinsText = winsTxt;
+            fameUI = fame;
+            resultBannerRoot = bannerRoot;
+            resultBannerText = bannerTxt;
+            battleLogText = logTxt;
+            confirmPlayButton = confirmBtn;
+            confirmButtonLabel = confirmLbl;
+            endingScreenUI = endingUI;
+        }
+
+        private void Awake()
+        {
+            EnsureInputSystemEventSystem();
+
+            if (gameManager == null)
+            {
+                gameManager = FindFirstObjectByType<GameManager>();
+            }
+
+            BuildSeatLookup();
+
+            if (confirmPlayButton != null)
+            {
+                confirmPlayButton.onClick.RemoveAllListeners();
+                confirmPlayButton.onClick.AddListener(HandleConfirmClicked);
+            }
+
+            if (endingScreenUI != null)
+            {
+                endingScreenUI.Hide();
+                endingScreenUI.BindButtons(
+                    () => gameManager?.RestartMatch(),
+                    () => gameManager?.ReturnToMainMenu());
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (gameManager == null)
+            {
+                gameManager = FindFirstObjectByType<GameManager>();
+            }
+            if (gameManager == null)
+            {
+                return;
+            }
+
+            gameManager.EnsureInitialized();
+
+            gameManager.OnMatchInitialized += HandleMatchInitialized;
+            gameManager.OnMatchEnded += HandleMatchEnded;
+
+            if (gameManager.StageManager != null)
+            {
+                gameManager.StageManager.OnStageStarted += HandleStageStarted;
+                gameManager.StageManager.OnStageCompleted += HandleStageCompleted;
+            }
+
+            if (gameManager.RoundManager != null)
+            {
+                gameManager.RoundManager.OnRoundStarted += HandleRoundStarted;
+                gameManager.RoundManager.OnPhaseChanged += HandlePhaseChanged;
+            }
+
+            if (gameManager.CardManager != null)
+            {
+                gameManager.CardManager.OnHandUpdated += HandleHandUpdated;
+                gameManager.CardManager.OnStagedCardsChanged += HandleStagedCardsChanged;
+            }
+
+            if (gameManager.BattleManager != null)
+            {
+                gameManager.BattleManager.OnSeatCardsCommitted += HandleSeatCardsCommitted;
+                gameManager.BattleManager.OnSeatCardsRevealed += HandleSeatCardsRevealed;
+                gameManager.BattleManager.OnRoundResolved += HandleRoundResolved;
+                gameManager.BattleManager.OnReadyForNextRound += HandleReadyForNextRound;
+            }
+
+            if (gameManager.FameManager != null)
+            {
+                gameManager.FameManager.OnFameStateChanged += HandleFameChanged;
+            }
+
+            if (gameManager.PlayerController != null)
+            {
+                gameManager.PlayerController.OnSelectionReadyChanged += HandleSelectionReadyChanged;
+                gameManager.PlayerController.OnPlayerPreviewPowerChanged += HandlePlayerPreviewPowerChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (gameManager == null)
+            {
+                return;
+            }
+
+            gameManager.OnMatchInitialized -= HandleMatchInitialized;
+            gameManager.OnMatchEnded -= HandleMatchEnded;
+
+            if (gameManager.StageManager != null)
+            {
+                gameManager.StageManager.OnStageStarted -= HandleStageStarted;
+                gameManager.StageManager.OnStageCompleted -= HandleStageCompleted;
+            }
+
+            if (gameManager.RoundManager != null)
+            {
+                gameManager.RoundManager.OnRoundStarted -= HandleRoundStarted;
+                gameManager.RoundManager.OnPhaseChanged -= HandlePhaseChanged;
+            }
+
+            if (gameManager.CardManager != null)
+            {
+                gameManager.CardManager.OnHandUpdated -= HandleHandUpdated;
+                gameManager.CardManager.OnStagedCardsChanged -= HandleStagedCardsChanged;
+            }
+
+            if (gameManager.BattleManager != null)
+            {
+                gameManager.BattleManager.OnSeatCardsCommitted -= HandleSeatCardsCommitted;
+                gameManager.BattleManager.OnSeatCardsRevealed -= HandleSeatCardsRevealed;
+                gameManager.BattleManager.OnRoundResolved -= HandleRoundResolved;
+                gameManager.BattleManager.OnReadyForNextRound -= HandleReadyForNextRound;
+            }
+
+            if (gameManager.FameManager != null)
+            {
+                gameManager.FameManager.OnFameStateChanged -= HandleFameChanged;
+            }
+
+            if (gameManager.PlayerController != null)
+            {
+                gameManager.PlayerController.OnSelectionReadyChanged -= HandleSelectionReadyChanged;
+                gameManager.PlayerController.OnPlayerPreviewPowerChanged -= HandlePlayerPreviewPowerChanged;
+            }
+        }
+
+        private void EnsureInputSystemEventSystem()
+        {
+            EventSystem es = EventSystem.current != null ? EventSystem.current : FindFirstObjectByType<EventSystem>();
+            if (es == null)
+            {
+                var esGo = new GameObject("EventSystem");
+                es = esGo.AddComponent<EventSystem>();
+            }
+
+            var uiModule = es.GetComponent<InputSystemUIInputModule>();
+            if (uiModule == null)
+            {
+                es.gameObject.AddComponent<InputSystemUIInputModule>();
+            }
+        }
+
+        private void BuildSeatLookup()
+        {
+            seatLookup.Clear();
+            if (playerSeatUI != null) seatLookup[SeatId.Player] = playerSeatUI;
+            if (aiLeftSeatUI != null) seatLookup[SeatId.AI_Left] = aiLeftSeatUI;
+            if (aiTopSeatUI != null) seatLookup[SeatId.AI_Top] = aiTopSeatUI;
+            if (aiRightSeatUI != null) seatLookup[SeatId.AI_Right] = aiRightSeatUI;
+        }
+
+        private void HandleMatchInitialized(IReadOnlyDictionary<SeatId, ParticipantState> participants)
+        {
+            endingScreenUI?.Hide();
+            lastCommittedRoundCards.Clear();
+            SetBanner(false, "");
+            if (battleLogText != null)
+            {
+                battleLogText.text = "Select 3 cards from your hand and confirm.";
+            }
+            RefreshAllSeatStatuses();
+        }
+
+        private void HandleStageStarted(int currentStage, int totalStages)
+        {
+            if (stageText != null)
+            {
+                stageText.text = $"STAGE {currentStage}/{totalStages}";
+            }
+
+            SetBanner(true, $"STAGE {currentStage} — NEW HANDS DEALT");
+            if (battleLogText != null)
+            {
+                battleLogText.text = "All 4 seats dealt 9 cards. Choose wisely.";
+            }
+            RefreshAllSeatStatuses();
+        }
+
+        private void HandleRoundStarted(int currentRound, int roundsPerStage)
+        {
+            if (roundText != null)
+            {
+                roundText.text = $"ROUND {currentRound}/{roundsPerStage}";
+            }
+
+            lastCommittedRoundCards.Clear();
+            SetBanner(false, "");
+
+            foreach (var kvp in seatLookup)
+            {
+                if (kvp.Key != SeatId.Player)
+                {
+                    kvp.Value.PowerBadge?.SetHidden("?");
+                }
+            }
+
+            RefreshAllHandsAndTrays(isPlayerInteractive: true);
+            RefreshAllSeatStatuses();
+            gameManager.PlayerController?.NotifyPreviewState();
+        }
+
+        private void HandlePhaseChanged(RoundPhase phase)
+        {
+            bool playerTurn = phase == RoundPhase.PlayerSelection;
+            if (!playerTurn && playerSeatUI != null && gameManager.Participants.TryGetValue(SeatId.Player, out ParticipantState playerState))
+            {
+                // Disable hand hover/click during resolution.
+                playerSeatUI.RefreshHand(playerState.Hand, cardPrefab, false, null);
+            }
+
+            if (confirmPlayButton != null && !playerTurn)
+            {
+                confirmPlayButton.interactable = false;
+            }
+        }
+
+        private void HandleHandUpdated(SeatId seat)
+        {
+            if (!seatLookup.TryGetValue(seat, out TableSeatUI seatUI))
+            {
+                return;
+            }
+            if (!gameManager.Participants.TryGetValue(seat, out ParticipantState state))
+            {
+                return;
+            }
+
+            bool interactive = seat == SeatId.Player &&
+                               gameManager.RoundManager != null &&
+                               gameManager.RoundManager.CurrentPhase == RoundPhase.PlayerSelection;
+
+            seatUI.RefreshHand(state.Hand, cardPrefab, interactive, HandlePlayerCardClicked);
+        }
+
+        private void HandleStagedCardsChanged(SeatId seat)
+        {
+            if (!seatLookup.TryGetValue(seat, out TableSeatUI seatUI))
+            {
+                return;
+            }
+            if (!gameManager.Participants.TryGetValue(seat, out ParticipantState state))
+            {
+                return;
+            }
+
+            // While staging: Player sees own tray face-up & clickable; AI trays stay face-down.
+            bool isPlayer = seat == SeatId.Player;
+            bool interactive = isPlayer &&
+                               gameManager.RoundManager != null &&
+                               gameManager.RoundManager.CurrentPhase == RoundPhase.PlayerSelection;
+
+            if (state.StagedCards.Count > 0 || !lastCommittedRoundCards.ContainsKey(seat))
+            {
+                seatUI.RefreshTray(
+                    state.StagedCards,
+                    cardPrefab,
+                    showFaceUp: isPlayer,
+                    allowClickToReturn: interactive,
+                    onTrayCardClicked: HandlePlayerCardClicked);
+            }
+        }
+
+        private void HandleSeatCardsCommitted(SeatId seat, IReadOnlyList<CardInstance> committedCards)
+        {
+            lastCommittedRoundCards[seat] = new List<CardInstance>(committedCards);
+
+            if (!seatLookup.TryGetValue(seat, out TableSeatUI seatUI))
+            {
+                return;
+            }
+
+            bool isPlayer = seat == SeatId.Player;
+            seatUI.RefreshTray(
+                committedCards,
+                cardPrefab,
+                showFaceUp: isPlayer,
+                allowClickToReturn: false,
+                onTrayCardClicked: null);
+
+            if (isPlayer)
+            {
+                SetBanner(false, "");
+                if (battleLogText != null)
+                {
+                    battleLogText.text = "Revealing opponent hands...";
+                }
+            }
+        }
+
+        private void HandleSeatCardsRevealed(SeatId seat, IReadOnlyList<CardInstance> revealedCards)
+        {
+            if (!seatLookup.TryGetValue(seat, out TableSeatUI seatUI))
+            {
+                return;
+            }
+
+            seatUI.RevealTrayCards(revealedCards);
+
+            int rawSum = 0;
+            for (int i = 0; i < revealedCards.Count; i++)
+            {
+                rawSum += revealedCards[i].Data.BasePower;
+            }
+            seatUI.PowerBadge?.SetPower(rawSum, false);
+        }
+
+        private void HandleRoundResolved(RoundResolutionResult result)
+        {
+            foreach (var kvp in seatLookup)
+            {
+                SeatId seat = kvp.Key;
+                TableSeatUI seatUI = kvp.Value;
+
+                if (result.FinalCardPowers.TryGetValue(seat, out List<int> slotPowers) &&
+                    lastCommittedRoundCards.TryGetValue(seat, out List<CardInstance> committed))
+                {
+                    seatUI.RefreshResolvedCardPowers(slotPowers, committed);
+                }
+
+                bool isWinner = result.FinalWinner.HasValue && result.FinalWinner.Value == seat;
+                if (result.FinalPower.TryGetValue(seat, out int finalPow))
+                {
+                    seatUI.PowerBadge?.SetPower(finalPow, isWinner);
+                }
+            }
+
+            RefreshAllSeatStatuses();
+
+            string bannerText;
+            if (!result.FinalWinner.HasValue)
+            {
+                bannerText = "ROUND DRAW — NO WINNER";
+            }
+            else
+            {
+                string winnerName = gameManager.Participants[result.FinalWinner.Value].DisplayName.ToUpperInvariant();
+                bannerText = result.WasReversalSteal
+                    ? $"REVERSAL STEAL! {winnerName} WINS THE ROUND!"
+                    : $"{winnerName} WINS THE ROUND!";
+            }
+
+            SetBanner(true, bannerText);
+
+            if (battleLogText != null)
+            {
+                if (result.EffectLogs.Count == 0)
+                {
+                    battleLogText.text = "Pure power clash — no card effects triggered.";
+                }
+                else
+                {
+                    int startIdx = Mathf.Max(0, result.EffectLogs.Count - 4);
+                    var lines = new List<string>();
+                    for (int i = startIdx; i < result.EffectLogs.Count; i++)
+                    {
+                        lines.Add("• " + result.EffectLogs[i]);
+                    }
+                    battleLogText.text = string.Join("\n", lines);
+                }
+            }
+        }
+
+        private void HandleReadyForNextRound()
+        {
+            foreach (var kvp in seatLookup)
+            {
+                kvp.Value.ClearTray();
+            }
+            lastCommittedRoundCards.Clear();
+        }
+
+        private void HandleStageCompleted(int stageNumber, StageOutcome outcome)
+        {
+            string outcomeLabel = outcome switch
+            {
+                StageOutcome.Win => "STAGE VICTORY!",
+                StageOutcome.Draw => "STAGE DRAW!",
+                _ => "STAGE DEFEAT!"
+            };
+
+            SetBanner(true, $"STAGE {stageNumber} COMPLETE — {outcomeLabel}");
+        }
+
+        private void HandleFameChanged(FameLevel fame, int winStreak, int loseStreak, bool interpolWarning)
+        {
+            fameUI?.UpdateDisplay(fame, winStreak, loseStreak, interpolWarning);
+        }
+
+        private void HandleSelectionReadyChanged(bool ready)
+        {
+            if (confirmPlayButton != null)
+            {
+                confirmPlayButton.interactable = ready;
+            }
+
+            if (confirmButtonLabel != null && gameManager.Participants.TryGetValue(SeatId.Player, out ParticipantState player))
+            {
+                int count = player.StagedCards.Count;
+                confirmButtonLabel.text = ready
+                    ? "CONFIRM / PLAY 3 CARDS"
+                    : $"SELECT CARDS ({count}/3)";
+            }
+        }
+
+        private void HandlePlayerPreviewPowerChanged(int previewPower)
+        {
+            playerSeatUI?.PowerBadge?.SetPower(previewPower, false);
+        }
+
+        private void HandleMatchEnded(EndingType ending, FameLevel fame, int winStreak, int totalRoundWins)
+        {
+            SetBanner(false, "");
+            endingScreenUI?.Show(ending, fame, winStreak, totalRoundWins);
+        }
+
+        private void HandlePlayerCardClicked(CardInstance card)
+        {
+            gameManager?.PlayerController?.HandleCardClicked(card);
+        }
+
+        private void HandleConfirmClicked()
+        {
+            gameManager?.PlayerController?.ConfirmPlayThreeCards();
+        }
+
+        private void RefreshAllHandsAndTrays(bool isPlayerInteractive)
+        {
+            foreach (var kvp in seatLookup)
+            {
+                SeatId seat = kvp.Key;
+                TableSeatUI seatUI = kvp.Value;
+                if (!gameManager.Participants.TryGetValue(seat, out ParticipantState state))
+                {
+                    continue;
+                }
+
+                bool isHuman = seat == SeatId.Player;
+                seatUI.RefreshHand(state.Hand, cardPrefab, isHuman && isPlayerInteractive, HandlePlayerCardClicked);
+                seatUI.RefreshTray(state.StagedCards, cardPrefab, isHuman, isHuman && isPlayerInteractive, HandlePlayerCardClicked);
+            }
+        }
+
+        private void RefreshAllSeatStatuses()
+        {
+            if (gameManager == null)
+            {
+                return;
+            }
+
+            foreach (var kvp in seatLookup)
+            {
+                if (gameManager.Participants.TryGetValue(kvp.Key, out ParticipantState state))
+                {
+                    kvp.Value.UpdateSeatStatus(state);
+                }
+            }
+
+            if (playerRoundWinsText != null && gameManager.Participants.TryGetValue(SeatId.Player, out ParticipantState player))
+            {
+                playerRoundWinsText.text = $"YOUR ROUND WINS: {player.RoundWins}";
+            }
+        }
+
+        private void SetBanner(bool visible, string message)
+        {
+            if (resultBannerRoot != null)
+            {
+                resultBannerRoot.SetActive(visible);
+            }
+            if (resultBannerText != null)
+            {
+                resultBannerText.text = message;
+            }
+        }
+    }
+}
