@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92495c8ae0695a64bb8b55c24c6130d7, type: 3}
+  m_Name: CardData_saboteur
+  m_EditorClassIdentifier: Assembly-CSharp::ThePerfectLoser.Cards.CardData
+  cardId: saboteur
+  cardName: Saboteur
+  basePower: 4
+  effectType: 3
+  description: Reduces each opponent's highest-Power played card by 3 (min 0).
+  artwork: {fileID: 21300000, guid: abce4a42cf4af364bafbcaf716fa7c32, type: 3}
+  cardColor: {r: 0.45, g: 0.34, b: 0.56, a: 1}
