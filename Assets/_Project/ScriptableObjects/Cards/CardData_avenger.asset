@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92495c8ae0695a64bb8b55c24c6130d7, type: 3}
+  m_Name: CardData_avenger
+  m_EditorClassIdentifier: Assembly-CSharp::ThePerfectLoser.Cards.CardData
+  cardId: avenger
+  cardName: Avenger
+  basePower: 3
+  effectType: 5
+  description: If owner does not win this round, reduce all 3 opponents' Power by
+    20% next round.
+  artwork: {fileID: 21300000, guid: 266ba803897d62e49ba0529563791266, type: 3}
+  cardColor: {r: 0.68, g: 0.35, b: 0.18, a: 1}
