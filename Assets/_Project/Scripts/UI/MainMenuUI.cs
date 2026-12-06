@@ -1,3 +1,4 @@
+using System.Collections;
 using ThePerfectLoser.Audio;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -8,12 +9,14 @@ using UnityEngine.UI;
 namespace ThePerfectLoser.UI
 {
     /// <summary>
-    /// Controls the Noir Main Menu screen: Start Match, Rules toggle, and Quit.
+    /// Controls the Quiet Greed Main Menu screen: PLAY (loads BattleScene) and EXIT (quits application),
+    /// with optional Rules overlay support and short click-feedback delay so SFX finishes cleanly.
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
         [Header("Navigation")]
         [SerializeField] private string battleSceneName = "BattleScene";
+        [SerializeField] private float clickTransitionDelay = 0.14f;
 
         [Header("Buttons & Panels")]
         [SerializeField] private Button startGameButton;
@@ -21,6 +24,8 @@ namespace ThePerfectLoser.UI
         [SerializeField] private Button closeRulesButton;
         [SerializeField] private Button quitButton;
         [SerializeField] private GameObject rulesPanel;
+
+        private bool isTransitioning;
 
         public void SetReferences(
             Button startBtn,
@@ -88,10 +93,19 @@ namespace ThePerfectLoser.UI
             }
         }
 
-        private void OnStartGameClicked()
+        public void OnStartGameClicked()
         {
-            AudioManager.Instance.PlayCardSelect();
-            SceneManager.LoadScene(battleSceneName);
+            if (isTransitioning)
+            {
+                return;
+            }
+
+            if (startGameButton == null || startGameButton.GetComponent<MenuButtonEffect>() == null)
+            {
+                AudioManager.Instance.PlayCardSelect();
+            }
+
+            StartCoroutine(LoadBattleAfterDelay());
         }
 
         private void SetRulesVisible(bool visible)
@@ -102,8 +116,38 @@ namespace ThePerfectLoser.UI
             }
         }
 
-        private void OnQuitClicked()
+        public void OnQuitClicked()
         {
+            if (isTransitioning)
+            {
+                return;
+            }
+
+            if (quitButton == null || quitButton.GetComponent<MenuButtonEffect>() == null)
+            {
+                AudioManager.Instance.PlayCardSelect();
+            }
+
+            StartCoroutine(QuitAfterDelay());
+        }
+
+        private IEnumerator LoadBattleAfterDelay()
+        {
+            isTransitioning = true;
+            if (clickTransitionDelay > 0f)
+            {
+                yield return new WaitForSecondsRealtime(clickTransitionDelay);
+            }
+            SceneManager.LoadScene(battleSceneName);
+        }
+
+        private IEnumerator QuitAfterDelay()
+        {
+            isTransitioning = true;
+            if (clickTransitionDelay > 0f)
+            {
+                yield return new WaitForSecondsRealtime(clickTransitionDelay);
+            }
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else

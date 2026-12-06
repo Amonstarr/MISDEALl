@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d26e12221e22b549b4099a4275c0f84, type: 3}
   m_Name: DefaultAudioLibrary
   m_EditorClassIdentifier: Assembly-CSharp::ThePerfectLoser.Audio.AudioLibrary
-  MainMenuBGM: {fileID: 0}
-  BattleBGM: {fileID: 0}
-  CardHoverSFX: {fileID: 0}
-  CardSelectSFX: {fileID: 0}
+  MainMenuBGM: {fileID: 8300000, guid: 28a793d32153042408d0ba699f17490b, type: 3}
+  BattleBGM: {fileID: 8300000, guid: 28a793d32153042408d0ba699f17490b, type: 3}
+  CardHoverSFX: {fileID: 8300000, guid: 0640fcccce20f8841b056aa920c46ab0, type: 3}
+  CardSelectSFX: {fileID: 8300000, guid: e9c3db88f4bc1fb4c94de6674c6317e1, type: 3}
   CardRevealSFX: {fileID: 0}
   CardEffectSFX: {fileID: 0}
   RoundWinSFX: {fileID: 0}
