@@ -23,6 +23,7 @@ namespace ThePerfectLoser.Cards
 
         [Header("Visuals (Day 2 Swappable)")]
         [SerializeField] private Sprite artwork;
+        [SerializeField] private Sprite infoArtwork;
         [SerializeField] private Color cardColor = Color.white;
 
         public string CardId => cardId;
@@ -31,6 +32,7 @@ namespace ThePerfectLoser.Cards
         public CardEffectType EffectType => effectType;
         public string Description => description;
         public Sprite Artwork => artwork;
+        public Sprite InfoArtwork => infoArtwork;
         public Color CardColor => cardColor;
 
         /// <summary>
@@ -43,7 +45,8 @@ namespace ThePerfectLoser.Cards
             CardEffectType effect,
             string effectDescription,
             Color color,
-            Sprite sprite = null)
+            Sprite sprite = null,
+            Sprite infoSprite = null)
         {
             cardId = id;
             cardName = displayName;
@@ -54,6 +57,10 @@ namespace ThePerfectLoser.Cards
             if (sprite != null)
             {
                 artwork = sprite;
+            }
+            if (infoSprite != null)
+            {
+                infoArtwork = infoSprite;
             }
         }
 

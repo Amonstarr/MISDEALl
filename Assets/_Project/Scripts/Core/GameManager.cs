@@ -20,7 +20,7 @@ namespace ThePerfectLoser.Core
         [Header("Scene Navigation")]
         [SerializeField] private string mainMenuSceneName = "MainMenu";
         [SerializeField] private string battleSceneName = "BattleScene";
-        [SerializeField] private float stageBannerPauseSeconds = 1.6f;
+        [SerializeField] private float stageBannerPauseSeconds = 2.5f;
 
         [Header("Core Managers")]
         [SerializeField] private CardManager cardManager;
@@ -149,6 +149,7 @@ namespace ThePerfectLoser.Core
                 stageTransitionRoutine = null;
             }
             stageManager.StopActiveRoutine();
+            roundManager.StopActiveRoutine();
             battleManager.StopActiveRoutine();
 
             ActiveEnding = EndingType.None;

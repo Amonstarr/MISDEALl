@@ -18,5 +18,6 @@ MonoBehaviour:
   effectType: 1
   description: +3 Power if owner's Base Power is lower than the highest opponent
     Base Power.
-  artwork: {fileID: 21300000, guid: bad87e090bdaa644eb8b57b40ba5ab9d, type: 3}
+  artwork: {fileID: 8703389998563471379, guid: 83795ca7a2bc5d846981ee00d845e2f3, type: 3}
+  infoArtwork: {fileID: -4296164193558297809, guid: 13f8a8672afa2a3489d02a20dd03350e, type: 3}
   cardColor: {r: 0.78, g: 0.24, b: 0.22, a: 1}

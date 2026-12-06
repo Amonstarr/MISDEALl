@@ -17,5 +17,6 @@ MonoBehaviour:
   basePower: 2
   effectType: 4
   description: If owner does not win this round, gain +5 Power on the next round.
-  artwork: {fileID: 21300000, guid: d850a3a6abe4fc34598697f1d8b07ff3, type: 3}
+  artwork: {fileID: -539630604926541646, guid: 7ba3f1542abef704ab83958ac6d8d4d7, type: 3}
+  infoArtwork: {fileID: 9060481399069308437, guid: b6bb792dacb357341b156aaa9ab999ce, type: 3}
   cardColor: {r: 0.32, g: 0.29, b: 0.36, a: 1}

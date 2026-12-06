@@ -18,5 +18,6 @@ MonoBehaviour:
   effectType: 6
   description: Copies 1 random card from the 9 cards played by the 3 opponents this
     round.
-  artwork: {fileID: 21300000, guid: 058076c987abce14197be1655a3785d4, type: 3}
+  artwork: {fileID: -4354022193285514006, guid: fbf172c7376b9b641a5b12e5f5445e7f, type: 3}
+  infoArtwork: {fileID: -5855959177987656105, guid: 2edfebddd27a1c64ab79822102ea461d, type: 3}
   cardColor: {r: 0.79, g: 0.64, b: 0.16, a: 1}

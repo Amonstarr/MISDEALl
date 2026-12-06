@@ -17,5 +17,6 @@ MonoBehaviour:
   basePower: 4
   effectType: 3
   description: Reduces each opponent's highest-Power played card by 3 (min 0).
-  artwork: {fileID: 21300000, guid: abce4a42cf4af364bafbcaf716fa7c32, type: 3}
+  artwork: {fileID: -6957436035718461678, guid: 66905a9ae6d845545b569e3d641fdf36, type: 3}
+  infoArtwork: {fileID: -3452455593075420877, guid: 0d6d1b77bcf64e64c8d834731c15f095, type: 3}
   cardColor: {r: 0.45, g: 0.34, b: 0.56, a: 1}
