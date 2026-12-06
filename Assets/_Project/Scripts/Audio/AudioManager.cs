@@ -30,6 +30,12 @@ namespace ThePerfectLoser.Audio
         [SerializeField] private AudioSource bgmSource;
         [SerializeField] private AudioSource sfxSource;
 
+        [Header("Hover SFX Tuning")]
+        [SerializeField] [Range(0f, 1f)] private float cardHoverVolumeScale = 0.3f;
+        [SerializeField] private float cardHoverCooldownSeconds = 0.05f;
+
+        private float lastCardHoverTime = -999f;
+
         public AudioLibrary Library => audioLibrary;
 
         private void Awake()
@@ -109,7 +115,7 @@ namespace ThePerfectLoser.Audio
             bgmSource.Play();
         }
 
-        public void PlaySFX(AudioClip clip, float pitch = 1f)
+        public void PlaySFX(AudioClip clip, float pitch = 1f, float volumeScale = 1f)
         {
             EnsureAudioSources();
             if (clip == null)
@@ -119,13 +125,23 @@ namespace ThePerfectLoser.Audio
 
             SyncVolumes();
             sfxSource.pitch = pitch;
-            float vol = audioLibrary != null ? audioLibrary.sfxVolume : 1f;
-            sfxSource.PlayOneShot(clip, vol);
+            float baseVol = audioLibrary != null ? audioLibrary.sfxVolume : 1f;
+            sfxSource.PlayOneShot(clip, baseVol * Mathf.Clamp01(volumeScale));
         }
 
         public void PlayMainMenuBGM() => PlayBGM(audioLibrary != null ? audioLibrary.MainMenuBGM : null);
         public void PlayBattleBGM() => PlayBGM(audioLibrary != null ? audioLibrary.BattleBGM : null);
-        public void PlayCardHover() => PlaySFX(audioLibrary != null ? audioLibrary.CardHoverSFX : null, 1.05f);
+
+        public void PlayCardHover()
+        {
+            if (Time.unscaledTime - lastCardHoverTime < cardHoverCooldownSeconds)
+            {
+                return;
+            }
+
+            lastCardHoverTime = Time.unscaledTime;
+            PlaySFX(audioLibrary != null ? audioLibrary.CardHoverSFX : null, 1.0f, cardHoverVolumeScale);
+        }
         public void PlayCardSelect() => PlaySFX(audioLibrary != null ? audioLibrary.CardSelectSFX : null);
         public void PlayCardReveal() => PlaySFX(audioLibrary != null ? audioLibrary.CardRevealSFX : null);
         public void PlayCardEffect() => PlaySFX(audioLibrary != null ? audioLibrary.CardEffectSFX : null);
