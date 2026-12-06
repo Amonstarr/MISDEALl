@@ -50,8 +50,11 @@ namespace ThePerfectLoser.Core
 
         public EndingType ActiveEnding { get; private set; } = EndingType.None;
         private bool initialized;
+        private EndingType pendingStageEnding = EndingType.None;
+        private bool awaitingStageFinishNext;
 
         public event Action<IReadOnlyDictionary<SeatId, ParticipantState>> OnMatchInitialized;
+        public event Action<int, StageOutcome, FameLevel, IReadOnlyDictionary<SeatId, ParticipantState>> OnStageFinishReady;
         public event Action<EndingType, FameLevel, int, int> OnMatchEnded;
 
         private void Awake()
@@ -153,6 +156,8 @@ namespace ThePerfectLoser.Core
             battleManager.StopActiveRoutine();
 
             ActiveEnding = EndingType.None;
+            pendingStageEnding = EndingType.None;
+            awaitingStageFinishNext = false;
             foreach (var kvp in participants)
             {
                 kvp.Value.ResetForMatch();
@@ -166,20 +171,40 @@ namespace ThePerfectLoser.Core
 
         private void HandleStageEvaluated(StageOutcome outcome, int completedStage)
         {
-            EndingType ending = fameManager.ProcessStageResult(outcome, completedStage, StageManager.TotalStages);
-            if (ending != EndingType.None)
+            pendingStageEnding = fameManager.ProcessStageResult(outcome, completedStage, StageManager.TotalStages);
+
+            if (OnStageFinishReady != null)
             {
-                TriggerEnding(ending);
+                awaitingStageFinishNext = true;
+                OnStageFinishReady.Invoke(completedStage, outcome, fameManager.CurrentFame, participants);
                 return;
             }
 
-            stageTransitionRoutine = StartCoroutine(AdvanceToNextStageRoutine());
+            // Fallback when no StageFinishPanelUI is subscribed
+            awaitingStageFinishNext = true;
+            ProceedAfterStageFinish();
         }
 
-        private IEnumerator AdvanceToNextStageRoutine()
+        /// <summary>
+        /// Invoked by the NEXT button on StageFinishPanelUI after viewing Stage rankings & Fame.
+        /// </summary>
+        public void ProceedAfterStageFinish()
         {
-            yield return new WaitForSeconds(stageBannerPauseSeconds);
-            stageTransitionRoutine = null;
+            if (!awaitingStageFinishNext)
+            {
+                return;
+            }
+
+            awaitingStageFinishNext = false;
+
+            if (pendingStageEnding != EndingType.None)
+            {
+                EndingType endingToTrigger = pendingStageEnding;
+                pendingStageEnding = EndingType.None;
+                TriggerEnding(endingToTrigger);
+                return;
+            }
+
             stageManager.StartNextStage();
             playerController.NotifyPreviewState();
         }

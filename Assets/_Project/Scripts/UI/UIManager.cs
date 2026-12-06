@@ -43,7 +43,8 @@ namespace ThePerfectLoser.UI
         [SerializeField] private Button confirmPlayButton;
         [SerializeField] private Text confirmButtonLabel;
 
-        [Header("Ending Screen")]
+        [Header("Stage Finish & Ending Screens")]
+        [SerializeField] private StageFinishPanelUI stageFinishPanelUI;
         [SerializeField] private EndingScreenUI endingScreenUI;
 
         [Header("Deal Animation")]
@@ -121,6 +122,12 @@ namespace ThePerfectLoser.UI
                 confirmPlayButton.onClick.AddListener(HandleConfirmClicked);
             }
 
+            if (stageFinishPanelUI != null)
+            {
+                stageFinishPanelUI.Hide();
+                stageFinishPanelUI.BindNextButton(() => gameManager?.ProceedAfterStageFinish());
+            }
+
             if (endingScreenUI != null)
             {
                 endingScreenUI.Hide();
@@ -170,6 +177,7 @@ namespace ThePerfectLoser.UI
             gameManager.EnsureInitialized();
 
             gameManager.OnMatchInitialized += HandleMatchInitialized;
+            gameManager.OnStageFinishReady += HandleStageFinishReady;
             gameManager.OnMatchEnded += HandleMatchEnded;
 
             if (gameManager.StageManager != null)
@@ -195,6 +203,7 @@ namespace ThePerfectLoser.UI
                 gameManager.BattleManager.OnSeatCardsCommitted += HandleSeatCardsCommitted;
                 gameManager.BattleManager.OnSeatCardsRevealed += HandleSeatCardsRevealed;
                 gameManager.BattleManager.OnRoundResolved += HandleRoundResolved;
+                gameManager.BattleManager.OnAwaitingContinue += HandleAwaitingContinue;
                 gameManager.BattleManager.OnReadyForNextRound += HandleReadyForNextRound;
             }
 
@@ -222,6 +231,7 @@ namespace ThePerfectLoser.UI
             }
 
             gameManager.OnMatchInitialized -= HandleMatchInitialized;
+            gameManager.OnStageFinishReady -= HandleStageFinishReady;
             gameManager.OnMatchEnded -= HandleMatchEnded;
 
             if (gameManager.StageManager != null)
@@ -247,6 +257,7 @@ namespace ThePerfectLoser.UI
                 gameManager.BattleManager.OnSeatCardsCommitted -= HandleSeatCardsCommitted;
                 gameManager.BattleManager.OnSeatCardsRevealed -= HandleSeatCardsRevealed;
                 gameManager.BattleManager.OnRoundResolved -= HandleRoundResolved;
+                gameManager.BattleManager.OnAwaitingContinue -= HandleAwaitingContinue;
                 gameManager.BattleManager.OnReadyForNextRound -= HandleReadyForNextRound;
             }
 
@@ -841,8 +852,41 @@ namespace ThePerfectLoser.UI
         {
             SetBanner(false, "");
             HideStageFamePanel();
+            stageFinishPanelUI?.Hide();
             HideCardInfoPreview();
             endingScreenUI?.Show(ending, fame, winStreak, totalRoundWins);
+        }
+
+        private void HandleAwaitingContinue()
+        {
+            if (confirmPlayButton != null)
+            {
+                confirmPlayButton.interactable = true;
+            }
+            if (confirmButtonLabel != null)
+            {
+                confirmButtonLabel.text = "CONFIRM";
+            }
+        }
+
+        private void HandleStageFinishReady(
+            int completedStage,
+            StageOutcome outcome,
+            FameLevel currentFame,
+            IReadOnlyDictionary<SeatId, ParticipantState> participants)
+        {
+            SetBanner(false, "");
+            HideStageFamePanel();
+            HideCardInfoPreview();
+
+            if (stageFinishPanelUI != null)
+            {
+                stageFinishPanelUI.Show(participants, currentFame);
+            }
+            else
+            {
+                gameManager?.ProceedAfterStageFinish();
+            }
         }
 
         private void HandlePlayerCardClicked(CardInstance card)
@@ -852,6 +896,16 @@ namespace ThePerfectLoser.UI
 
         private void HandleConfirmClicked()
         {
+            if (gameManager != null && gameManager.BattleManager != null && gameManager.BattleManager.IsAwaitingContinue)
+            {
+                if (confirmPlayButton != null)
+                {
+                    confirmPlayButton.interactable = false;
+                }
+                gameManager.BattleManager.ConfirmContinueAfterCompare();
+                return;
+            }
+
             gameManager?.PlayerController?.ConfirmPlayThreeCards();
         }
 

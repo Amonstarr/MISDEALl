@@ -20,10 +20,14 @@ namespace ThePerfectLoser.Core
 
         private CardManager cardManager;
         private Coroutine activeBattleRoutine;
+        private bool continueConfirmed;
+
+        public bool IsAwaitingContinue { get; private set; }
 
         public event Action<SeatId, IReadOnlyList<CardInstance>> OnSeatCardsCommitted;
         public event Action<SeatId, IReadOnlyList<CardInstance>> OnSeatCardsRevealed;
         public event Action<RoundResolutionResult> OnRoundResolved;
+        public event Action OnAwaitingContinue;
         public event Action OnReadyForNextRound;
 
         public void Initialize(CardManager cards)
@@ -38,6 +42,23 @@ namespace ThePerfectLoser.Core
                 StopCoroutine(activeBattleRoutine);
                 activeBattleRoutine = null;
             }
+            IsAwaitingContinue = false;
+            continueConfirmed = false;
+        }
+
+        /// <summary>
+        /// Called when the player clicks the Confirm button after comparing revealed cards.
+        /// </summary>
+        public void ConfirmContinueAfterCompare()
+        {
+            if (!IsAwaitingContinue)
+            {
+                return;
+            }
+
+            IsAwaitingContinue = false;
+            continueConfirmed = true;
+            AudioManager.Instance.PlayCardSelect();
         }
 
         public void ExecuteRound(
@@ -103,8 +124,13 @@ namespace ThePerfectLoser.Core
 
             OnRoundResolved?.Invoke(result);
 
-            yield return new WaitForSeconds(roundResultDisplaySeconds);
+            // Pause after card comparison until the player clicks Confirm to proceed.
+            continueConfirmed = false;
+            IsAwaitingContinue = true;
+            OnAwaitingContinue?.Invoke();
+            yield return new WaitUntil(() => continueConfirmed);
 
+            IsAwaitingContinue = false;
             OnReadyForNextRound?.Invoke();
             activeBattleRoutine = null;
             onComplete?.Invoke(result);
