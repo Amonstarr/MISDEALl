@@ -827,7 +827,7 @@ namespace ThePerfectLoser.UI
             {
                 int count = player.StagedCards.Count;
                 confirmButtonLabel.text = ready
-                    ? "CONFIRM / PLAY 3 CARDS"
+                    ? "CONFIRM"
                     : $"SELECT CARDS ({count}/3)";
             }
         }

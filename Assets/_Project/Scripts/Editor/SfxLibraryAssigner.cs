@@ -15,6 +15,9 @@ namespace ThePerfectLoser.EditorTools
         private const string LibraryPath = "Assets/_Project/ScriptableObjects/Audio/DefaultAudioLibrary.asset";
         private const string AudioFolder = "Assets/_Project/Audio";
 
+        private const string MainMenuBgmPath = AudioFolder + "/BGM_MainMenu.mp3";
+        private const string BattleBgmPath = AudioFolder + "/BGM_Gameplay.mp3";
+
         private const string HoverClipPath = AudioFolder + "/Select Card.mp3";
         private const string SelectClipPath = AudioFolder + "/JDSherbert - Tabletop Games SFX Pack - Piece Impact - 1.wav";
         private const string RevealClipPath = AudioFolder + "/JDSherbert - Tabletop Games SFX Pack - Paper Flip - 1.wav";
@@ -44,12 +47,17 @@ namespace ThePerfectLoser.EditorTools
 
             AudioClip victoryClip = AssetDatabase.LoadAssetAtPath<AudioClip>(VictoryClipPath);
             AudioClip hoverClip = AssetDatabase.LoadAssetAtPath<AudioClip>(HoverClipPath);
-            if (victoryClip == null || hoverClip == null)
+            AudioClip menuBgm = AssetDatabase.LoadAssetAtPath<AudioClip>(MainMenuBgmPath);
+            AudioClip battleBgm = AssetDatabase.LoadAssetAtPath<AudioClip>(BattleBgmPath);
+            if (victoryClip == null || hoverClip == null || menuBgm == null || battleBgm == null)
             {
                 return;
             }
 
-            if (library.VictorySFX != victoryClip || library.CardHoverSFX != hoverClip)
+            if (library.VictorySFX != victoryClip ||
+                library.CardHoverSFX != hoverClip ||
+                library.MainMenuBGM != menuBgm ||
+                library.BattleBGM != battleBgm)
             {
                 AssignAllSfxClips();
             }
@@ -67,6 +75,9 @@ namespace ThePerfectLoser.EditorTools
                 return;
             }
 
+            library.MainMenuBGM = LoadRequiredClip(MainMenuBgmPath);
+            library.BattleBGM = LoadRequiredClip(BattleBgmPath);
+
             library.CardHoverSFX = LoadRequiredClip(HoverClipPath);
             library.CardSelectSFX = LoadRequiredClip(SelectClipPath);
             library.CardRevealSFX = LoadRequiredClip(RevealClipPath);
@@ -78,7 +89,7 @@ namespace ThePerfectLoser.EditorTools
 
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
-            Debug.Log("[Audio] Assigned all 8 SFX clips to DefaultAudioLibrary.asset (used by MainMenu & BattleScene).");
+            Debug.Log("[Audio] Assigned 2 BGM & 8 SFX clips to DefaultAudioLibrary.asset (used by MainMenu & BattleScene).");
         }
 
         private static AudioClip LoadRequiredClip(string assetPath)

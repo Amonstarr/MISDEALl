@@ -10,12 +10,60 @@ namespace ThePerfectLoser.EditorTools
     /// <summary>
     /// Editor menu generator for all 9 default CardData ScriptableObjects and DefaultAudioLibrary.
     /// </summary>
+    [InitializeOnLoad]
     public static class CardAssetGenerator
     {
         public const string CardsFolder = "Assets/_Project/ScriptableObjects/Cards";
         public const string AudioFolder = "Assets/_Project/ScriptableObjects/Audio";
         public const string CardArtFolder = "Assets/_Project/Art/card";
         public const string CardPrefabPath = "Assets/_Project/Prefabs/CardPrefab.prefab";
+
+        static CardAssetGenerator()
+        {
+            EditorApplication.delayCall += AutoBindAvengerFrontIfNeeded;
+        }
+
+        private static void AutoBindAvengerFrontIfNeeded()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || Application.isBatchMode)
+            {
+                return;
+            }
+
+            string avengerArtPath = $"{CardArtFolder}/Avenger.png";
+            if (!File.Exists(Path.GetFullPath(avengerArtPath)))
+            {
+                return;
+            }
+
+            var importer = AssetImporter.GetAtPath(avengerArtPath) as TextureImporter;
+            if (importer != null && importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+
+            Sprite avengerFront = LoadFirstSprite(avengerArtPath);
+            CardData avengerData = AssetDatabase.LoadAssetAtPath<CardData>($"{CardsFolder}/CardData_avenger.asset");
+            if (avengerFront != null && avengerData != null && avengerData.Artwork != avengerFront)
+            {
+                avengerData.Configure(
+                    avengerData.CardId,
+                    avengerData.CardName,
+                    avengerData.BasePower,
+                    avengerData.EffectType,
+                    avengerData.Description,
+                    avengerData.CardColor,
+                    avengerFront,
+                    avengerData.InfoArtwork);
+                EditorUtility.SetDirty(avengerData);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[ThePerfectLoser] Bound Avenger.png to CardData_avenger.asset.");
+            }
+        }
 
         [MenuItem("Tools/ThePerfectLoser/Apply Current Card Artwork")]
         public static void ApplyCurrentCardArtworkMenu()

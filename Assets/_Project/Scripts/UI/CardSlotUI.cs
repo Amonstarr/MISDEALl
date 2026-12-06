@@ -65,7 +65,7 @@ namespace ThePerfectLoser.UI
                 rt.pivot = new Vector2(0.5f, 0.5f);
                 rt.anchoredPosition = Vector2.zero;
                 rt.localRotation = Quaternion.identity;
-                rt.localScale = new Vector3(0.81f, 0.81f, 1f);
+                rt.localScale = new Vector3(1.05f, 1.05f, 1f);
             }
 
             instance.Bind(card, faceUp, backTint);
@@ -78,7 +78,7 @@ namespace ThePerfectLoser.UI
                     allowClick: allowClickToReturn,
                     anchoredPos: Vector2.zero,
                     rotationZ: 0f,
-                    baseScale: new Vector3(0.81f, 0.81f, 1f),
+                    baseScale: new Vector3(1.05f, 1.05f, 1f),
                     clickAction: onClickCallback);
             }
 

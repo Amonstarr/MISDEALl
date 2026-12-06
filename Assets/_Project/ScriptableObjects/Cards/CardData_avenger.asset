@@ -18,6 +18,6 @@ MonoBehaviour:
   effectType: 5
   description: If owner does not win this round, reduce all 3 opponents' Power by
     20% next round.
-  artwork: {fileID: 3301243290940688318, guid: e512d59fd0b21764dbcb984bbdd7e42f, type: 3}
+  artwork: {fileID: -8781714386737354372, guid: ba95823b52c7f854a8c849a1b3e18f59, type: 3}
   infoArtwork: {fileID: 3301243290940688318, guid: e512d59fd0b21764dbcb984bbdd7e42f, type: 3}
   cardColor: {r: 0.68, g: 0.35, b: 0.18, a: 1}
