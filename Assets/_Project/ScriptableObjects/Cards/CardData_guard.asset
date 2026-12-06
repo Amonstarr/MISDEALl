@@ -17,5 +17,6 @@ MonoBehaviour:
   basePower: 5
   effectType: 2
   description: Reduces all 3 opponents' total Power by 20%.
-  artwork: {fileID: 21300000, guid: 6273aab641d03554e9ea57189ee4f27e, type: 3}
+  artwork: {fileID: -7809785511404226330, guid: 9774328676e41b846b32a19574b8484f, type: 3}
+  infoArtwork: {fileID: 4845142870809650562, guid: e22e3630ca67f9a41b8aa7d65a51466d, type: 3}
   cardColor: {r: 0.28, g: 0.45, b: 0.62, a: 1}

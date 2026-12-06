@@ -447,34 +447,34 @@ namespace ThePerfectLoser.EditorTools
             TableSeatUI seatPlayer = ConfigureSeatInstance(
                 tableSeatPrefabGo, canvas.transform, "Seat_Player",
                 SeatId.Player, CrimsonTrayColor, false,
-                trayPos: new Vector2(0f, -255f), trayRotZ: 0f,
+                trayPos: new Vector2(0f, -210f), trayRotZ: 0f,
                 badgeLocalPos: new Vector2(0f, 107f), badgeLocalRotZ: 0f,
-                handLocalPos: new Vector2(0f, -190f),
-                statusLocalPos: new Vector2(0f, -104f), statusLocalRotZ: 0f);
+                handLocalPos: new Vector2(0f, -235f),
+                statusLocalPos: new Vector2(0f, -108f), statusLocalRotZ: 0f);
 
             TableSeatUI seatTop = ConfigureSeatInstance(
                 tableSeatPrefabGo, canvas.transform, "Seat_AI_Top",
                 SeatId.AI_Top, TopBlueBackColor, false,
-                trayPos: new Vector2(0f, 255f), trayRotZ: 0f,
+                trayPos: new Vector2(0f, 230f), trayRotZ: 0f,
                 badgeLocalPos: new Vector2(0f, -107f), badgeLocalRotZ: 0f,
-                handLocalPos: new Vector2(0f, 200f),
-                statusLocalPos: new Vector2(0f, 104f), statusLocalRotZ: 0f);
+                handLocalPos: new Vector2(0f, 215f),
+                statusLocalPos: new Vector2(0f, 108f), statusLocalRotZ: 0f);
 
             TableSeatUI seatLeft = ConfigureSeatInstance(
                 tableSeatPrefabGo, canvas.transform, "Seat_AI_Left",
                 SeatId.AI_Left, LeftOrangeBackColor, true,
                 trayPos: new Vector2(-540f, 0f), trayRotZ: -90f,
                 badgeLocalPos: new Vector2(0f, 107f), badgeLocalRotZ: 90f,
-                handLocalPos: new Vector2(-315f, 0f),
-                statusLocalPos: new Vector2(0f, -104f), statusLocalRotZ: 90f);
+                handLocalPos: new Vector2(-305f, 0f),
+                statusLocalPos: new Vector2(0f, -112f), statusLocalRotZ: 90f);
 
             TableSeatUI seatRight = ConfigureSeatInstance(
                 tableSeatPrefabGo, canvas.transform, "Seat_AI_Right",
                 SeatId.AI_Right, RightGreenBackColor, true,
                 trayPos: new Vector2(540f, 0f), trayRotZ: 90f,
                 badgeLocalPos: new Vector2(0f, 107f), badgeLocalRotZ: -90f,
-                handLocalPos: new Vector2(315f, 0f),
-                statusLocalPos: new Vector2(0f, -104f), statusLocalRotZ: -90f);
+                handLocalPos: new Vector2(305f, 0f),
+                statusLocalPos: new Vector2(0f, -112f), statusLocalRotZ: -90f);
 
             // Top-Left Corner HUD
             var topLeftPanel = CreateUIImage("TopLeftHUD", canvas.transform, new Vector2(-760f, 450f), new Vector2(340f, 130f), PanelDarkColor, false);

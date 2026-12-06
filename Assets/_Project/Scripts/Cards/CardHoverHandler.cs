@@ -25,10 +25,15 @@ namespace ThePerfectLoser.Cards
         [SerializeField] private GraphicRaycaster visualRaycaster;
         [SerializeField] private Image restingHitboxImage;
 
+        public static event Action<CardInstance> OnCardDoubleClicked;
+
+        private const float DoubleClickThreshold = 0.24f;
+
         private bool hoverEnabled;
         private bool clickEnabled;
         private bool isHovered;
         private bool isDealAnimating;
+        private float pendingSingleClickTime = -1f;
 
         private Vector2 restAnchoredPos;
         private float restRotationZ;
@@ -110,7 +115,7 @@ namespace ThePerfectLoser.Cards
 
             if (cardVisual != null)
             {
-                cardVisual.SetInteractiveRaycast(allowHover || allowClick);
+                cardVisual.SetInteractiveRaycast(allowHover || allowClick || cardVisual.IsFaceUp);
             }
 
             if (!allowHover && isHovered)
@@ -140,8 +145,23 @@ namespace ThePerfectLoser.Cards
             ForceExitHoverImmediate();
         }
 
+        private void OnDisable()
+        {
+            pendingSingleClickTime = -1f;
+        }
+
         private void Update()
         {
+            if (pendingSingleClickTime >= 0f && Time.unscaledTime - pendingSingleClickTime > DoubleClickThreshold)
+            {
+                pendingSingleClickTime = -1f;
+                if (clickEnabled && cardVisual != null && cardVisual.BoundCard != null)
+                {
+                    ExitHover();
+                    onClickCallback?.Invoke(cardVisual.BoundCard);
+                }
+            }
+
             if (visualRoot == null || isDealAnimating)
             {
                 return;
@@ -209,18 +229,28 @@ namespace ThePerfectLoser.Cards
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (!clickEnabled || eventData.button != PointerEventData.InputButton.Left)
+            if (eventData.button != PointerEventData.InputButton.Left)
             {
                 return;
             }
 
-            if (cardVisual == null || cardVisual.BoundCard == null)
+            if (cardVisual == null || cardVisual.BoundCard == null || !cardVisual.IsFaceUp)
             {
                 return;
             }
 
-            ExitHover();
-            onClickCallback?.Invoke(cardVisual.BoundCard);
+            bool isDoubleClick = (pendingSingleClickTime >= 0f && Time.unscaledTime - pendingSingleClickTime <= DoubleClickThreshold)
+                                 || eventData.clickCount >= 2;
+
+            if (isDoubleClick)
+            {
+                pendingSingleClickTime = -1f;
+                ExitHover();
+                OnCardDoubleClicked?.Invoke(cardVisual.BoundCard);
+                return;
+            }
+
+            pendingSingleClickTime = Time.unscaledTime;
         }
 
         private void ExitHover()

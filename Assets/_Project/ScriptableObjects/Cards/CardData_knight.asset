@@ -17,5 +17,6 @@ MonoBehaviour:
   basePower: 8
   effectType: 0
   description: No special effect. Reliable raw power.
-  artwork: {fileID: 21300000, guid: 51ce1a2beb13f9440be1c81abfc8bcca, type: 3}
+  artwork: {fileID: -5711848221618334454, guid: baf4e00144f2d014a90953b8e2da8125, type: 3}
+  infoArtwork: {fileID: 8365678985625957554, guid: b6de7ec06503cd24780c63d542045c97, type: 3}
   cardColor: {r: 0.75, g: 0.72, b: 0.65, a: 1}

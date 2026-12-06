@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using ThePerfectLoser.Audio;
 using ThePerfectLoser.Cards;
 using ThePerfectLoser.Controllers;
 using UnityEngine;
@@ -8,10 +10,15 @@ namespace ThePerfectLoser.Core
 {
     /// <summary>
     /// Controls individual round progression (Rounds 1..3 within a Stage).
+    /// Turn-based placement: Player confirms first, then each AI places cards 1 by 1.
     /// </summary>
     public class RoundManager : MonoBehaviour
     {
         public const int RoundsPerStage = 3;
+
+        [Header("Turn-Based AI Placement")]
+        [SerializeField] private float aiPlacementIntervalSeconds = 0.35f;
+        [SerializeField] private float postPlacementPauseSeconds = 0.25f;
 
         public int CurrentRound { get; private set; }
         public RoundPhase CurrentPhase { get; private set; } = RoundPhase.Inactive;
@@ -21,6 +28,7 @@ namespace ThePerfectLoser.Core
         private IReadOnlyDictionary<SeatId, ParticipantState> participants;
         private IReadOnlyDictionary<SeatId, AIController> aiControllers;
         private Action onStageRoundsFinished;
+        private Coroutine aiTurnRoutine;
 
         public event Action<int, int> OnRoundStarted;
         public event Action<RoundPhase> OnPhaseChanged;
@@ -37,8 +45,18 @@ namespace ThePerfectLoser.Core
             aiControllers = aiMap;
         }
 
+        public void StopActiveRoutine()
+        {
+            if (aiTurnRoutine != null)
+            {
+                StopCoroutine(aiTurnRoutine);
+                aiTurnRoutine = null;
+            }
+        }
+
         public void BeginStageRounds(Action stageRoundsFinishedCallback)
         {
+            StopActiveRoutine();
             onStageRoundsFinished = stageRoundsFinishedCallback;
             CurrentRound = 0;
             StartNextRound();
@@ -46,6 +64,7 @@ namespace ThePerfectLoser.Core
 
         public void SetMatchEndedPhase()
         {
+            StopActiveRoutine();
             SetPhase(RoundPhase.MatchEnded);
         }
 
@@ -53,22 +72,12 @@ namespace ThePerfectLoser.Core
         {
             CurrentRound++;
             SetPhase(RoundPhase.PlayerSelection);
-
-            // Have each of the 3 local AI seats select 3 cards secretly into their trays (face-down).
-            foreach (var kvp in aiControllers)
-            {
-                SeatId seat = kvp.Key;
-                AIController ai = kvp.Value;
-                ParticipantState state = participants[seat];
-                List<CardInstance> chosen = ai.ChooseThreeCards(state, participants, CurrentRound, RoundsPerStage);
-                cardManager.StageCards(state, chosen);
-            }
-
             OnRoundStarted?.Invoke(CurrentRound, RoundsPerStage);
         }
 
         /// <summary>
         /// Called by PlayerController once the human player has placed 3 cards and pressed Confirm.
+        /// Each AI then takes its turn placing 3 cards one by one before BattleManager resolves.
         /// </summary>
         public void SubmitPlayerSelection()
         {
@@ -78,6 +87,38 @@ namespace ThePerfectLoser.Core
             }
 
             SetPhase(RoundPhase.Resolving);
+            StopActiveRoutine();
+            aiTurnRoutine = StartCoroutine(RunAITurnsThenBattleRoutine());
+        }
+
+        private IEnumerator RunAITurnsThenBattleRoutine()
+        {
+            SeatId[] aiOrder = { SeatId.AI_Left, SeatId.AI_Top, SeatId.AI_Right };
+            for (int i = 0; i < aiOrder.Length; i++)
+            {
+                SeatId seat = aiOrder[i];
+                if (aiControllers != null &&
+                    aiControllers.TryGetValue(seat, out AIController ai) &&
+                    participants != null &&
+                    participants.TryGetValue(seat, out ParticipantState state))
+                {
+                    if (aiPlacementIntervalSeconds > 0f)
+                    {
+                        yield return new WaitForSeconds(aiPlacementIntervalSeconds);
+                    }
+
+                    List<CardInstance> chosen = ai.ChooseThreeCards(state, participants, CurrentRound, RoundsPerStage);
+                    cardManager.StageCards(state, chosen);
+                    AudioManager.Instance?.PlayCardSelect();
+                }
+            }
+
+            if (postPlacementPauseSeconds > 0f)
+            {
+                yield return new WaitForSeconds(postPlacementPauseSeconds);
+            }
+
+            aiTurnRoutine = null;
             battleManager.ExecuteRound(
                 participants,
                 CurrentRound,

@@ -14,12 +14,25 @@ namespace ThePerfectLoser.EditorTools
     {
         public const string CardsFolder = "Assets/_Project/ScriptableObjects/Cards";
         public const string AudioFolder = "Assets/_Project/ScriptableObjects/Audio";
+        public const string CardArtFolder = "Assets/_Project/Art/card";
+        public const string CardPrefabPath = "Assets/_Project/Prefabs/CardPrefab.prefab";
+
+        [MenuItem("Tools/ThePerfectLoser/Apply Current Card Artwork")]
+        public static void ApplyCurrentCardArtworkMenu()
+        {
+            List<CardData> cards = GenerateAllCards();
+            ApplyBackCardToPrefab();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log($"[ThePerfectLoser] Applied current card artwork to {cards.Count} CardData assets and CardPrefab.");
+        }
 
         [MenuItem("Tools/ThePerfectLoser/Generate Default Card Assets")]
         public static void GenerateDefaultCardAssetsMenu()
         {
             var sprites = PlaceholderArtGenerator.GenerateAllPlaceholders();
             List<CardData> cards = GenerateAllCards(sprites);
+            ApplyBackCardToPrefab();
             GenerateDefaultAudioLibrary();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -47,7 +60,7 @@ namespace ThePerfectLoser.EditorTools
                     AssetDatabase.CreateAsset(card, assetPath);
                 }
 
-                sprites.TryGetValue($"Icon_{def.CardId}", out Sprite icon);
+                GetCardSprites(def.CardId, sprites, out Sprite frontSprite, out Sprite infoSprite);
                 card.Configure(
                     def.CardId,
                     def.CardName,
@@ -55,13 +68,99 @@ namespace ThePerfectLoser.EditorTools
                     def.EffectType,
                     def.Description,
                     def.Color,
-                    icon);
+                    frontSprite,
+                    infoSprite);
 
                 EditorUtility.SetDirty(card);
                 result.Add(card);
             }
 
             return result;
+        }
+
+        private static void GetCardSprites(
+            string cardId,
+            Dictionary<string, Sprite> fallbackSprites,
+            out Sprite frontSprite,
+            out Sprite infoSprite)
+        {
+            string baseName = cardId switch
+            {
+                "knight" => "Knight",
+                "berserker" => "Berserker",
+                "guard" => "Guard",
+                "saboteur" => "Saboteur",
+                "fallen" => "Fallen",
+                "avenger" => "Avenger",
+                "joker" => "Tricktser",
+                "gambler" => "Gambler",
+                "reversal" => "Reversal",
+                _ => cardId
+            };
+
+            infoSprite = LoadFirstSprite($"{CardArtFolder}/{baseName} Info.png");
+            frontSprite = LoadFirstSprite($"{CardArtFolder}/{baseName}.png");
+
+            if (frontSprite == null)
+            {
+                frontSprite = infoSprite;
+            }
+            if (frontSprite == null && fallbackSprites != null)
+            {
+                fallbackSprites.TryGetValue($"Icon_{cardId}", out frontSprite);
+            }
+        }
+
+        private static Sprite LoadFirstSprite(string assetPath)
+        {
+            Sprite direct = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+            if (direct != null)
+            {
+                return direct;
+            }
+
+            Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
+            for (int i = 0; i < subAssets.Length; i++)
+            {
+                if (subAssets[i] is Sprite s)
+                {
+                    return s;
+                }
+            }
+            return null;
+        }
+
+        private static void ApplyBackCardToPrefab()
+        {
+            Sprite backSprite = LoadFirstSprite($"{CardArtFolder}/Back Card.png");
+            if (backSprite == null)
+            {
+                return;
+            }
+
+            GameObject prefabRoot = PrefabUtility.LoadPrefabContents(CardPrefabPath);
+            if (prefabRoot == null)
+            {
+                return;
+            }
+
+            try
+            {
+                Transform backTransform = prefabRoot.transform.Find("VisualRoot/FaceDownRoot/CardBack");
+                if (backTransform != null && backTransform.TryGetComponent(out UnityEngine.UI.Image backImg))
+                {
+                    backImg.sprite = backSprite;
+                    backImg.type = UnityEngine.UI.Image.Type.Simple;
+                    backImg.preserveAspect = true;
+                    backImg.color = Color.white;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(prefabRoot, CardPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(prefabRoot);
+            }
         }
 
         public static AudioLibrary GenerateDefaultAudioLibrary()

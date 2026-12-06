@@ -66,7 +66,8 @@ namespace ThePerfectLoser.Cards
 
             if (cardBackImage != null)
             {
-                cardBackImage.color = backTintColor;
+                bool isCustomBack = cardBackImage.sprite != null && cardBackImage.sprite.name.Contains("Back Card");
+                cardBackImage.color = isCustomBack ? Color.white : backTintColor;
             }
 
             if (faceUpRoot != null) faceUpRoot.SetActive(faceUp);
@@ -78,23 +79,46 @@ namespace ThePerfectLoser.Cards
             }
 
             CardData data = card.Data;
+            bool hasFullCardArt = data.Artwork != null;
+
             if (cardFrameImage != null)
             {
-                cardFrameImage.color = faceUp ? defaultFrontFrameColor : backTintColor;
+                cardFrameImage.color = faceUp
+                    ? (hasFullCardArt ? new Color(1f, 1f, 1f, 0.001f) : defaultFrontFrameColor)
+                    : backTintColor;
             }
+
             if (colorAccentBand != null)
             {
+                colorAccentBand.gameObject.SetActive(!hasFullCardArt);
                 colorAccentBand.color = data.CardColor;
             }
+
             if (artworkImage != null)
             {
                 artworkImage.sprite = data.Artwork;
-                artworkImage.enabled = data.Artwork != null;
+                artworkImage.enabled = hasFullCardArt;
                 artworkImage.color = Color.white;
+                if (hasFullCardArt)
+                {
+                    RectTransform artRt = artworkImage.rectTransform;
+                    artRt.anchorMin = Vector2.zero;
+                    artRt.anchorMax = Vector2.one;
+                    artRt.offsetMin = Vector2.zero;
+                    artRt.offsetMax = Vector2.zero;
+                    artworkImage.type = Image.Type.Simple;
+                    artworkImage.preserveAspect = true;
+                }
             }
+
             if (cardNameText != null)
             {
+                cardNameText.gameObject.SetActive(!hasFullCardArt);
                 cardNameText.text = data.CardName;
+            }
+            if (powerBadgeBg != null)
+            {
+                powerBadgeBg.gameObject.SetActive(!hasFullCardArt);
             }
             if (powerText != null)
             {
@@ -103,6 +127,7 @@ namespace ThePerfectLoser.Cards
             }
             if (descriptionText != null)
             {
+                descriptionText.gameObject.SetActive(!hasFullCardArt);
                 descriptionText.text = data.Description;
             }
         }
@@ -117,16 +142,23 @@ namespace ThePerfectLoser.Cards
                 return;
             }
 
+            bool isModified = resolvedPower != BoundCard.Data.BasePower;
+            if (powerBadgeBg != null && BoundCard.Data.Artwork != null)
+            {
+                powerBadgeBg.gameObject.SetActive(isModified || copiedCard != null);
+            }
+
             if (powerText != null)
             {
                 powerText.text = resolvedPower.ToString();
-                powerText.color = resolvedPower != BoundCard.Data.BasePower
+                powerText.color = isModified
                     ? modifiedPowerColor
                     : normalPowerColor;
             }
 
             if (copiedCard != null && descriptionText != null)
             {
+                descriptionText.gameObject.SetActive(true);
                 descriptionText.text = $"Copied: {copiedCard.CardName} ({copiedCard.BasePower})";
                 if (colorAccentBand != null)
                 {
@@ -142,7 +174,8 @@ namespace ThePerfectLoser.Cards
             if (faceDownRoot != null) faceDownRoot.SetActive(!faceUp);
             if (cardFrameImage != null && faceUp)
             {
-                cardFrameImage.color = defaultFrontFrameColor;
+                bool hasFullCardArt = BoundCard != null && BoundCard.Data != null && BoundCard.Data.Artwork != null;
+                cardFrameImage.color = hasFullCardArt ? new Color(1f, 1f, 1f, 0.001f) : defaultFrontFrameColor;
             }
         }
 
@@ -151,6 +184,10 @@ namespace ThePerfectLoser.Cards
             if (cardFrameImage != null)
             {
                 cardFrameImage.raycastTarget = enabled;
+            }
+            if (artworkImage != null)
+            {
+                artworkImage.raycastTarget = enabled && IsFaceUp;
             }
             if (cardBackImage != null)
             {

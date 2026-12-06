@@ -34,6 +34,76 @@ namespace ThePerfectLoser.UI
         public PowerBadgeUI PowerBadge => powerBadge;
         public int HandVisualCount => handVisuals.Count;
 
+        private void Awake()
+        {
+            ApplyCleanLayout();
+        }
+
+        /// <summary>
+        /// Ensures tray, status label, and hand containers have clean non-overlapping spacing on 1920x1080.
+        /// </summary>
+        public void ApplyCleanLayout()
+        {
+            if (trayContainer == null || handContainer == null)
+            {
+                return;
+            }
+
+            if (seatId == SeatId.Player)
+            {
+                trayContainer.anchoredPosition = new Vector2(0f, -210f);
+                handContainer.anchoredPosition = new Vector2(0f, -445f);
+                if (seatStatusText != null)
+                {
+                    seatStatusText.rectTransform.anchoredPosition = new Vector2(0f, -108f);
+                    seatStatusText.rectTransform.localRotation = Quaternion.identity;
+                }
+            }
+            else if (seatId == SeatId.AI_Top)
+            {
+                trayContainer.anchoredPosition = new Vector2(0f, 230f);
+                handContainer.anchoredPosition = new Vector2(0f, 445f);
+                if (seatStatusText != null)
+                {
+                    seatStatusText.rectTransform.anchoredPosition = new Vector2(0f, 108f);
+                    seatStatusText.rectTransform.localRotation = Quaternion.identity;
+                }
+            }
+            else if (seatId == SeatId.AI_Left)
+            {
+                trayContainer.anchoredPosition = new Vector2(-540f, 0f);
+                handContainer.anchoredPosition = new Vector2(-845f, 0f);
+                if (seatStatusText != null)
+                {
+                    seatStatusText.rectTransform.anchoredPosition = new Vector2(0f, -112f);
+                    seatStatusText.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                }
+            }
+            else if (seatId == SeatId.AI_Right)
+            {
+                trayContainer.anchoredPosition = new Vector2(540f, 0f);
+                handContainer.anchoredPosition = new Vector2(845f, 0f);
+                if (seatStatusText != null)
+                {
+                    seatStatusText.rectTransform.anchoredPosition = new Vector2(0f, -112f);
+                    seatStatusText.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+                }
+            }
+
+            // Align the 3 tray slots to the cardbox artwork's 3 slot frames.
+            for (int i = 0; i < traySlots.Count; i++)
+            {
+                if (traySlots[i] != null)
+                {
+                    RectTransform slotRt = traySlots[i].transform as RectTransform;
+                    if (slotRt != null)
+                    {
+                        slotRt.anchoredPosition = new Vector2((i - 1) * 128f, -5f);
+                    }
+                }
+            }
+        }
+
         public void SetReferences(
             SeatId id,
             Color backTint,
@@ -341,6 +411,13 @@ namespace ThePerfectLoser.UI
                 return;
             }
 
+            if (seatId != SeatId.Player)
+            {
+                seatStatusText.gameObject.SetActive(false);
+                return;
+            }
+
+            seatStatusText.gameObject.SetActive(true);
             string buffSuffix = "";
             if (state.PendingFallenStacks > 0) buffSuffix += $" [+{state.PendingFallenStacks * 5}]";
             if (state.PendingAvengerStacks > 0) buffSuffix += " [-20% Opp]";

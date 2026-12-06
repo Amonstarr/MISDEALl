@@ -17,5 +17,6 @@ MonoBehaviour:
   basePower: 3
   effectType: 8
   description: If owner loses by Power, flips loss into a Round Win (Power unchanged).
-  artwork: {fileID: 21300000, guid: 36a425d9e6ac8ae409201ba228ac0390, type: 3}
+  artwork: {fileID: 5724505739494073719, guid: 76d9f0320b58cc94c9cb82827500362c, type: 3}
+  infoArtwork: {fileID: -1391681074515737426, guid: 2f462a9a1541c954f9700083c7130ac8, type: 3}
   cardColor: {r: 0.58, g: 0.14, b: 0.24, a: 1}
